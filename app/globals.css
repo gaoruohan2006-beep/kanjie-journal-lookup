@@ -59,6 +59,8 @@ button { color: inherit; }
 .kicker { color: #5d8b7f; font-size: 10px; font-weight: 800; letter-spacing: .18em; }
 .section-heading h2, .source-intro h2, .how-head h2 { margin: 9px 0 0; font-family: Georgia, "Songti SC", serif; font-size: clamp(32px, 4vw, 48px); font-weight: 500; letter-spacing: -.04em; }
 .result-count { color: var(--muted); font-size: 13px; }
+.result-actions { display: flex; align-items: center; gap: 12px; }
+.result-actions button { border: 1px solid #cfe0db; border-radius: 9px; padding: 8px 11px; background: white; color: var(--sage-deep); cursor: pointer; font-size: 11px; font-weight: 750; }
 .results-list { display: grid; gap: 20px; }
 .journal-card { border: 1px solid var(--line); border-radius: 24px; background: #fff; padding: 28px; box-shadow: 0 12px 32px rgba(35,73,66,.055); }
 .journal-top { display: flex; align-items: center; gap: 18px; }
@@ -71,6 +73,9 @@ button { color: inherit; }
 .cas-badges span { padding: 4px 7px; border-radius: 6px; background: #eef6f3; color: #54736c; font-size: 9px; font-weight: 750; }
 .journal-site { padding: 10px 13px; border: 1px solid #d9e4e1; border-radius: 10px; color: #466864; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .journal-site:hover { background: #f1f7f4; }
+.journal-actions { display: flex; align-items: center; gap: 8px; }
+.journal-actions button { border: 0; padding: 9px 4px; background: transparent; color: #748985; cursor: pointer; font-size: 10px; white-space: nowrap; }
+.journal-actions button:hover { color: var(--sage-deep); }
 .metric-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 26px; }
 .metric { position: relative; min-height: 144px; padding: 17px; border-radius: 16px; display: flex; flex-direction: column; align-items: flex-start; }
 .metric.mint { background: var(--sage); }.metric.lilac { background: var(--lilac); }.metric.peach { background: var(--peach); }.metric.blue { background: var(--blue); }
@@ -141,7 +146,7 @@ footer p { margin-right: auto; color: #5f7772; font-size: 12px; }
   .hero { min-height: 520px; }.hero-inner { padding: 60px 0; }.hero h1 { font-size: 51px; }.hero-copy { font-size: 14px; }
   .search-box { border-radius: 16px; padding-left: 15px; }.search-box button { padding: 13px; }.search-box button span { display: none; }
   .results-section, .source-section, .how-section { padding: 64px 18px; }.section-heading { align-items: flex-start; flex-direction: column; }
-  .journal-card { padding: 20px; }.journal-top { align-items: flex-start; flex-wrap: wrap; }.journal-rank { width: 38px; height: 38px; }.journal-title-wrap h3 { font-size: 21px; }.journal-site { margin-left: 56px; }
+  .journal-card { padding: 20px; }.journal-top { align-items: flex-start; flex-wrap: wrap; }.journal-rank { width: 38px; height: 38px; }.journal-title-wrap h3 { font-size: 21px; }.journal-actions { margin-left: 56px; }
   .metric-grid { grid-template-columns: repeat(2, 1fr); }.open-stats { grid-template-columns: repeat(2, 1fr); gap: 16px 0; }.open-stats div:nth-child(2) { border-right: 0; }.open-stats div:nth-child(3) { padding-left: 0; }
   .source-section { grid-template-columns: 1fr; gap: 45px; }.steps { grid-template-columns: 1fr; }.modal { padding: 30px 24px; }.modal h2 { font-size: 28px; }
   footer { align-items: flex-start; flex-wrap: wrap; }.footer-brand { width: 100%; }footer p { margin: 0; }

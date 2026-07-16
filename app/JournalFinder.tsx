@@ -12,24 +12,18 @@ type OpenAlexSource = {
   works_count?: number;
   cited_by_count?: number;
   summary_stats?: { "2yr_mean_citedness"?: number | null; h_index?: number | null };
-  cas?: CasRecord;
+  journal?: JournalRecord;
 };
 
-type CasRecord = {
-  j: string;
-  i: string;
-  v: string;
-  c: string;
-  z: string;
-  zr: string;
-  t: 0 | 1;
-  r: 0 | 1;
-  o: 0 | 1;
-  m: string;
-  s: [string, string][];
+type JournalRecord = {
+  n: string;
+  i: string[];
+  c?: { z: string; r: string; a: string; t: 0 | 1; v: 0 | 1; o: 0 | 1; w: string; m: string; s: [string, string][] };
+  q?: { f: string; w: string; g: [string, string, string][] };
+  x?: { z: string; a: string; t: 0 | 1; u: string; h: string; p: string; l: string; d: string; m: string; a2: [string, string, string, string][]; s: [string, string, string][] };
 };
 
-type CasPayload = { meta: { recordCount: number; version: string }; records: CasRecord[] };
+type JournalPayload = { meta: { recordCount: number; version: string }; records: JournalRecord[] };
 
 type LicensedRow = {
   title: string;
@@ -43,7 +37,7 @@ type LicensedRow = {
 
 const examples = ["Nature", "Cell", "The Lancet", "IEEE Access", "2045-2322"];
 const emptyLicensed: LicensedRow = { title: "", issn: "", cas: "", jcr: "", xinrui: "", jif: "", website: "" };
-let casDataPromise: Promise<CasPayload> | null = null;
+let journalDataPromise: Promise<JournalPayload> | null = null;
 
 function clean(value?: string | null) {
   return (value || "").trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/g, "");
@@ -78,26 +72,26 @@ function number(value?: number) {
   return typeof value === "number" ? new Intl.NumberFormat("zh-CN").format(value) : "—";
 }
 
-function loadCasData() {
-  if (!casDataPromise) {
-    casDataPromise = fetch("/cas-2025.json").then((response) => {
-      if (!response.ok) throw new Error("中科院静态数据加载失败");
+function loadJournalData() {
+  if (!journalDataPromise) {
+    journalDataPromise = fetch("/journal-data.json").then((response) => {
+      if (!response.ok) throw new Error("期刊静态数据加载失败");
       return response.json();
     });
   }
-  return casDataPromise;
+  return journalDataPromise;
 }
 
-function casScore(record: CasRecord, query: string) {
+function journalScore(record: JournalRecord, query: string) {
   const needle = titleKey(query);
-  const title = titleKey(record.j);
-  const issn = clean(record.i);
+  const title = titleKey(record.n);
+  const issn = clean(record.i.join("/"));
   if (!needle) return 0;
-  if (title === needle || record.i.split("/").some((value) => clean(value) === needle)) return 100;
+  if (title === needle || record.i.some((value) => clean(value) === needle)) return 100;
   if (title.startsWith(needle)) return 80;
   if (title.includes(needle) || issn.includes(needle)) return 60;
-  if (clean(record.c).includes(needle)) return 40;
-  if (record.s.some(([name]) => clean(name).includes(needle))) return 30;
+  if (clean(record.c?.a).includes(needle) || clean(record.x?.a).includes(needle) || clean(record.x?.p).includes(needle)) return 40;
+  if (record.c?.s.some(([name]) => clean(name).includes(needle)) || record.q?.g.some(([name]) => clean(name).includes(needle)) || record.x?.s.some(([english, chinese]) => clean(`${english}${chinese}`).includes(needle))) return 30;
   return 0;
 }
 
@@ -126,28 +120,28 @@ export default function JournalFinder() {
     setError("");
     setSources([]);
     try {
-      const [casPayload, openSources] = await Promise.all([
-        loadCasData(),
+      const [journalPayload, openSources] = await Promise.all([
+        loadJournalData(),
         fetch(`https://api.openalex.org/sources?search=${encodeURIComponent(value)}&filter=type:journal&per-page=8`)
           .then((response) => response.ok ? response.json() : { results: [] })
           .then((data) => (data.results || []) as OpenAlexSource[])
           .catch(() => [] as OpenAlexSource[]),
       ]);
-      const casMatches = casPayload.records
-        .map((record) => ({ record, score: casScore(record, value) }))
+      const journalMatches = journalPayload.records
+        .map((record) => ({ record, score: journalScore(record, value) }))
         .filter((item) => item.score > 0)
-        .sort((a, b) => b.score - a.score || a.record.j.localeCompare(b.record.j))
+        .sort((a, b) => b.score - a.score || a.record.n.localeCompare(b.record.n))
         .slice(0, 8)
         .map((item) => item.record);
 
-      if (casMatches.length) {
-        const merged = casMatches.map((cas) => {
-          const casIssns = cas.i.split("/").map(clean);
-          const open = openSources.find((source) => titleKey(source.display_name) === titleKey(cas.j)
-            || [source.issn_l, ...(source.issn || [])].some((issn) => casIssns.includes(clean(issn))));
+      if (journalMatches.length) {
+        const merged = journalMatches.map((journal) => {
+          const journalIssns = journal.i.map(clean);
+          const open = openSources.find((source) => titleKey(source.display_name) === titleKey(journal.n)
+            || [source.issn_l, ...(source.issn || [])].some((issn) => journalIssns.includes(clean(issn))));
           return {
-            ...(open || { id: `cas-${clean(cas.j)}-${clean(cas.i)}`, display_name: cas.j, issn_l: cas.i.split("/")[0], issn: cas.i.split("/") }),
-            cas,
+            ...(open || { id: `journal-${clean(journal.n)}-${clean(journal.i.join("-"))}`, display_name: journal.n, issn_l: journal.i[0], issn: journal.i }),
+            journal,
           };
         });
         setSources(merged);
@@ -173,6 +167,47 @@ export default function JournalFinder() {
     setLicensed(rows);
     setNotice(rows.length ? `已在本机临时载入 ${number(rows.length)} 条授权数据；刷新页面即清除。` : "没有识别到数据，请检查 CSV 表头。 ");
     event.target.value = "";
+  };
+
+  const exportResults = () => {
+    const quote = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+    const rows = sources.map((source) => {
+      const record = source.journal;
+      return [
+        source.display_name,
+        record?.i.join(" / ") || source.issn_l || "",
+        record?.c?.z ? `${record.c.z}区` : "",
+        [...new Set((record?.q?.g || []).map((item) => item[1]).filter(Boolean))].join(" / "),
+        record?.x?.z ? `${record.x.z}区` : "",
+        record?.q?.f || "",
+        record?.x?.p || source.host_organization_name || "",
+        source.homepage_url || "",
+      ];
+    });
+    const csv = [["期刊名称", "ISSN", "中科院2025", "JCR 2025", "新锐2026", "JIF 2025", "出版社", "期刊网站"], ...rows]
+      .map((row) => row.map(quote).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `刊界-${searched || "查询结果"}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const copyJournal = async (source: OpenAlexSource) => {
+    const record = source.journal;
+    const quartiles = [...new Set((record?.q?.g || []).map((item) => item[1]).filter(Boolean))].join(" / ");
+    const summary = [
+      source.display_name,
+      `ISSN：${record?.i.join(" / ") || source.issn_l || "未收录"}`,
+      `中科院 2025：${record?.c?.z ? `${record.c.z}区` : "未收录"}`,
+      `JCR 2025：${quartiles || "未收录"}`,
+      `新锐 2026：${record?.x?.z ? `${record.x.z}区` : "未收录"}`,
+      `JIF 2025：${record?.q?.f || "未收录"}`,
+      "来源：刊界年度静态数据库（正式认定请以官方平台为准）",
+    ].join("\n");
+    await navigator.clipboard.writeText(summary);
+    setNotice(`已复制 ${source.display_name} 的核心信息。`);
   };
 
   const hasResults = sources.length > 0;
@@ -203,7 +238,7 @@ export default function JournalFinder() {
         <div className="hero-inner">
           <div className="eyebrow"><span className="pulse" /> 2026 数据口径已更新</div>
           <h1>查期刊，<em>一步到位。</em></h1>
-              <p className="hero-copy">输入期刊名称、ISSN 或研究方向，直接查询内置的 21,772 条中科院 2025 分区记录，并补充期刊主页与开放指标。</p>
+              <p className="hero-copy">输入期刊名称、ISSN、出版社或研究方向，一次查看中科院分区、JCR 分区、新锐分区、影响因子、期刊主页与开放指标。</p>
 
           <form className="search-box" id="search" onSubmit={submit}>
             <span className="search-icon" aria-hidden="true">⌕</span>
@@ -227,7 +262,7 @@ export default function JournalFinder() {
               <span className="kicker">SEARCH RESULTS</span>
               <h2>{loading ? "正在查找期刊…" : resultLabel}</h2>
             </div>
-            {!loading && <span className="result-count">找到 {sources.length} 条匹配记录 · 中科院 2025 静态库</span>}
+            {!loading && <div className="result-actions"><span className="result-count">找到 {sources.length} 条匹配记录 · 23,051 本期刊全量库</span>{sources.length > 0 && <button onClick={exportResults}>导出 CSV ↓</button>}</div>}
           </div>
 
           {loading && <div className="loading-card"><span /><span /><span /></div>}
@@ -237,6 +272,9 @@ export default function JournalFinder() {
           <div className="results-list">
             {sources.map((source, index) => {
               const row = findLicensed(source);
+              const record = source.journal;
+              const jcrQuartiles = [...new Set((record?.q?.g || []).map((item) => item[1]).filter(Boolean))];
+              const jcrPrimary = record?.q?.g?.[0];
               const directSite = row.website || source.homepage_url;
               const site = directSite || `https://www.google.com/search?q=${encodeURIComponent(`${source.display_name} journal official website`)}`;
               return (
@@ -246,25 +284,30 @@ export default function JournalFinder() {
                     <div className="journal-title-wrap">
                       <h3>{source.display_name}</h3>
                       <div className="journal-meta">
-                        <span>ISSN {source.issn_l || source.issn?.[0] || "未收录"}</span>
-                        <span>{source.host_organization_name || source.cas?.v || "出版机构待核验"}</span>
+                        <span>ISSN {record?.i?.join(" / ") || source.issn_l || source.issn?.[0] || "未收录"}</span>
+                        <span>{record?.x?.p || source.host_organization_name || record?.c?.w || record?.q?.w || "出版机构待核验"}</span>
                       </div>
-                      {source.cas && <div className="cas-badges">
-                        <span>{source.cas.c}</span>
-                        {source.cas.t === 1 && <span>TOP</span>}
-                        {source.cas.o === 1 && <span>OA</span>}
-                        {source.cas.r === 1 && <span>Review</span>}
-                        {source.cas.m && <span>{source.cas.m}</span>}
+                      {record && <div className="cas-badges">
+                        {(record.x?.d || record.c?.w || record.q?.w) && <span>{record.x?.d || record.c?.w || record.q?.w}</span>}
+                        {record.x?.l && <span>{record.x.l}</span>}
+                        {record.c?.t === 1 && <span>中科院 TOP</span>}
+                        {record.c?.o === 1 && <span>OA</span>}
+                        {record.c?.v === 1 && <span>Review</span>}
+                        {record.c?.m && <span>{record.c.m}</span>}
+                        {record.x?.u && <span className="warning-badge">{record.x.u}</span>}
                       </div>}
                     </div>
-                    <a className="journal-site" href={site} target="_blank" rel="noreferrer">{directSite ? "访问期刊网站" : "查找期刊网站"} ↗</a>
+                    <div className="journal-actions">
+                      <button onClick={() => copyJournal(source)}>复制信息</button>
+                      <a className="journal-site" href={site} target="_blank" rel="noreferrer">{directSite ? "访问期刊网站" : "查找期刊网站"} ↗</a>
+                    </div>
                   </div>
 
                   <div className="metric-grid">
-                    <Metric label="中科院分区" value={row.cas || (source.cas ? `${source.cas.z}区` : "未收录")} tone="mint" note={source.cas ? `${source.cas.c} · ${source.cas.zr}` : "2025 发布版"} locked={!row.cas && !source.cas} />
-                    <Metric label="JCR 分区" value={row.jcr || "待接入"} tone="lilac" note="2026 JCR · 2025 数据" locked={!row.jcr} />
-                    <Metric label="新锐分区" value={row.xinrui || "官方查询"} tone="peach" note="2026 新锐分区" locked={!row.xinrui} link="https://www.xr-scholar.com/Journals/Search" />
-                    <Metric label="影响因子 JIF" value={row.jif || "待接入"} tone="blue" note="Clarivate 授权指标" locked={!row.jif} />
+                    <Metric label="中科院分区" value={row.cas || (record?.c ? `${record.c.z}区` : "未收录")} tone="mint" note={record?.c ? `${record.c.a} · ${record.c.r}` : "2025 发布版"} locked={!row.cas && !record?.c} />
+                    <Metric label="JCR 分区" value={row.jcr || (jcrQuartiles.join(" / ") || "未收录")} tone="lilac" note={jcrPrimary ? `${jcrPrimary[0]} · ${jcrPrimary[2]}` : "2026 JCR · 2025 数据"} locked={!row.jcr && !record?.q} />
+                    <Metric label="新锐分区" value={row.xinrui || (record?.x?.z ? `${record.x.z}区` : "未收录")} tone="peach" note={record?.x?.a ? `${record.x.a} · 2026` : "2026 新锐分区"} locked={!row.xinrui && !record?.x} link="https://www.xr-scholar.com/Journals/Search" />
+                    <Metric label="影响因子 JIF" value={row.jif || record?.q?.f || "未收录"} tone="blue" note="2025 JIF · 2026 年发布" locked={!row.jif && !record?.q?.f} />
                   </div>
 
                   <div className="open-stats">
@@ -273,10 +316,12 @@ export default function JournalFinder() {
                     <div><span>OpenAlex 2 年平均被引</span><strong>{source.summary_stats?.["2yr_mean_citedness"]?.toFixed(1) || "—"}</strong></div>
                     <div><span>OpenAlex h-index</span><strong>{number(source.summary_stats?.h_index || undefined)}</strong></div>
                   </div>
-                  {source.cas?.s?.length ? <div className="subject-lines">
-                    {source.cas.s.map(([name, ranking]) => <span key={`${name}-${ranking}`}><b>{ranking ? `${ranking.split(" ")[0]}区` : "—"}</b>{name}</span>)}
-                  </div> : null}
-                  <p className="metric-disclaimer">中科院分区为 2025 社区整理静态数据，仅供科研检索参考；正式认定请以官方平台为准。OpenAlex“2 年平均被引”不是 JIF。</p>
+                  {record && <div className="subject-lines">
+                    {(record.c?.s || []).slice(0, 4).map(([name, ranking]) => <span key={`cas-${name}-${ranking}`}><b>中科院 {ranking ? `${ranking.split(" ")[0]}区` : "—"}</b>{name}</span>)}
+                    {(record.q?.g || []).slice(0, 4).map(([name, quartile, ranking]) => <span key={`jcr-${name}-${quartile}`}><b>JCR {quartile}</b>{name} · {ranking}</span>)}
+                    {(record.x?.s || []).slice(0, 4).map(([english, chinese, ranking]) => <span key={`xr-${english}-${ranking}`}><b>新锐 {ranking ? `${ranking}区` : "—"}</b>{chinese || english}</span>)}
+                  </div>}
+                  <p className="metric-disclaimer">分区与 JIF 来自年度社区镜像，适合快速选刊与初筛；正式认定请回到官方平台核验。OpenAlex“2 年平均被引”不是 JIF。</p>
                 </article>
               );
             })}
@@ -288,13 +333,13 @@ export default function JournalFinder() {
         <div className="source-intro">
           <span className="kicker">TRUSTED SOURCES</span>
           <h2>每个数字，都有来处。</h2>
-          <p>中科院 2025 分区已作为年度静态库内置，并保留来源、版本和免责声明；JCR 与 JIF 继续标记授权边界，不会用估算值冒充官方指标。</p>
+          <p>三套年度静态表已经合并为 23,051 本期刊目录，并用 ISSN 优先匹配。页面同时保留版本、覆盖数量、来源和免责声明，便于用户快速判断数据可信度。</p>
           <button onClick={() => setShowInfo(true)}>查看数据接入方案 <span>→</span></button>
         </div>
         <div className="source-cards">
-          <SourceCard index="01" title="中科院分区表" meta="2025 · 21,772 条" description="内置社区整理静态 CSV，覆盖 21 个大类；来源、版本与免责声明完整保留。" href="https://github.com/hitfyd/ShowJCR" />
-          <SourceCard index="02" title="Journal Citation Reports" meta="2026 JCR" description="最新版对应 2025 引文数据。JIF 与 JCR 分区应通过 Clarivate Journals API 获取。" href="https://jcr.clarivate.com/" />
-          <SourceCard index="03" title="新锐期刊分区" meta="2026 首发版" description="官方提供免费检索，并面向机构提供 Web API，适合稳定接入。" href="https://www.xr-scholar.com/" />
+          <SourceCard index="01" title="社区年度数据镜像" meta="三表合并 · 23,051 本" description="GitHub 开源项目提供中科院、JCR 与新锐原始 CSV；本站按 ISSN 合并并保留出处。" href="https://github.com/hitfyd/ShowJCR" />
+          <SourceCard index="02" title="Journal Citation Reports" meta="JCR 2025 · 22,643 条" description="内置 2025 JIF、JCR 分区、学科排名；该版由 Clarivate 于 2026 年 6 月发布。" href="https://jcr.clarivate.com/" />
+          <SourceCard index="03" title="新锐期刊分区" meta="2026 · 22,299 条" description="内置大类、小类、新锐分区、出版社、语种、数据库和预警标记。" href="https://www.xr-scholar.com/" />
           <SourceCard index="04" title="OpenAlex" meta="实时开放目录" description="用于期刊名称、ISSN、出版社、主页和开放引用指标的即时检索。" href="https://openalex.org/" />
         </div>
       </section>
@@ -319,12 +364,12 @@ export default function JournalFinder() {
           <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" onMouseDown={(e) => e.stopPropagation()}>
             <button className="modal-close" aria-label="关闭" onClick={() => setShowInfo(false)}>×</button>
             <span className="kicker">DATA CONNECTION</span>
-            <h2 id="modal-title">中科院已内置，其他指标按来源接入。</h2>
-            <p>当前站点已内置 2025 中科院分区静态表，并用 ISSN 和刊名匹配。其他指标采用以下方式：</p>
+            <h2 id="modal-title">核心指标已经全部内置。</h2>
+            <p>当前站点把三份年度表合并成一份本地静态索引，搜索时无需跳转外站：</p>
             <ol>
-              <li><strong>新锐分区：</strong>申请官方 Web API，用 ISSN 做主键匹配。</li>
-              <li><strong>JCR 与 JIF：</strong>申请 Clarivate Web of Science Journals API，密钥只保存在服务端。</li>
-              <li><strong>中科院分区：</strong>已内置 21,772 条社区整理记录；每年替换一次静态 JSON 即可更新。</li>
+              <li><strong>中科院分区：</strong>2025 版 21,772 条，含大类、小类、TOP、OA、Review 等字段。</li>
+              <li><strong>JCR 与 JIF：</strong>JCR 2025 共 22,643 条，包含影响因子、各学科分区和名次。</li>
+              <li><strong>新锐分区：</strong>2026 版 22,299 条，含出版社、语种、数据库与预警标记。</li>
             </ol>
             <div className="modal-tip">也可以先点击“导入授权数据”，在浏览器本机临时载入 CSV。支持表头：期刊名称、ISSN、中科院分区、JCR分区、新锐分区、影响因子、期刊网站。</div>
             <button className="modal-primary" onClick={() => { setShowInfo(false); fileRef.current?.click(); }}>导入本地 CSV</button>

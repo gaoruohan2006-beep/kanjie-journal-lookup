@@ -1,0 +1,15 @@
+2025 CAS Journal Ranking static data attribution
+
+Bundled file: cas-2025.json
+Version: 2025 (published 2025-03-20)
+Records: 21,772
+Community source: hitfyd/ShowJCR, FQBJCR2025-UTF8.csv
+Source URL: https://github.com/hitfyd/ShowJCR
+Repository license: GPL-3.0
+Official reference platform: https://www.fenqubiao.com/
+
+The journal-ranking facts originate from the China Academy of Sciences journal
+ranking system and may remain subject to the original publisher's data terms.
+This bundled community copy is provided for learning and research lookup only.
+For formal submission, graduation, promotion, evaluation, or administrative
+decisions, verify against the official platform and the user's institution.

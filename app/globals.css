@@ -67,6 +67,8 @@ button { color: inherit; }
 .journal-title-wrap h3 { margin: 0 0 8px; font-family: Georgia, "Songti SC", serif; font-size: 26px; font-weight: 500; overflow-wrap: anywhere; }
 .journal-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); font-size: 12px; }
 .journal-meta span + span::before { content: "·"; margin-right: 18px; }
+.cas-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.cas-badges span { padding: 4px 7px; border-radius: 6px; background: #eef6f3; color: #54736c; font-size: 9px; font-weight: 750; }
 .journal-site { padding: 10px 13px; border: 1px solid #d9e4e1; border-radius: 10px; color: #466864; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .journal-site:hover { background: #f1f7f4; }
 .metric-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 26px; }
@@ -84,6 +86,9 @@ a.metric:hover { transform: translateY(-2px); }
 .open-stats span { display: block; color: #7a8e8a; font-size: 10px; margin-bottom: 4px; }
 .open-stats strong { font-family: Georgia, serif; font-size: 17px; font-weight: 500; }
 .metric-disclaimer { margin: 12px 0 0; color: #84938f; font-size: 10px; }
+.subject-lines { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.subject-lines span { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 6px 8px; border: 1px solid #e1eae7; border-radius: 8px; color: #687d79; background: #fbfdfc; font-size: 9px; }
+.subject-lines b { color: var(--sage-deep); white-space: nowrap; }
 .loading-card, .message-card { border: 1px solid var(--line); border-radius: 22px; background: white; padding: 36px; }
 .loading-card { display: grid; gap: 14px; }
 .loading-card span { display: block; height: 16px; border-radius: 8px; background: linear-gradient(90deg,#eef3f1,#f8faf9,#eef3f1); background-size: 200% 100%; animation: shimmer 1.2s infinite; }

@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 
 type OpenAlexSource = {
   id: string;
@@ -24,8 +24,149 @@ type JournalRecord = {
 };
 
 type JournalPayload = { meta: { recordCount: number; version: string }; records: JournalRecord[] };
+type Language = "zh" | "en";
 
 const examples = ["Nature", "Cell", "The Lancet", "IEEE Access", "2045-2322"];
+const ui = {
+  zh: {
+    navLabel: "主导航",
+    homeLabel: "刊界首页",
+    navSearch: "期刊查询",
+    navSources: "数据来源",
+    navContact: "Contact us",
+    languageLabel: "切换至英文",
+    languageButton: "EN",
+    eyebrow: "2026 数据口径已更新",
+    heroLead: "查期刊，",
+    heroAccent: "一步到位。",
+    heroCopy: "输入期刊名称、ISSN、出版社或研究方向，一次查看中科院分区、JCR 分区、新锐分区、影响因子、期刊主页与开放指标。",
+    searchLabel: "搜索期刊",
+    searchPlaceholder: "例如：Nature、IEEE Access、2045-2322…",
+    searching: "查询中",
+    searchAction: "开始查询",
+    popular: "热门：",
+    dataLoadError: "期刊数据暂时加载失败，请刷新页面后重试。",
+    resultLabel: (term: string) => `“${term}”的查询结果`,
+    finding: "正在查找期刊…",
+    resultCount: (count: number) => `找到 ${count} 条匹配记录 · 23,051 本期刊全量库`,
+    exportCsv: "导出 CSV ↓",
+    noResults: "没有找到匹配期刊",
+    noResultsHint: "试试完整刊名、ISSN，或减少关键词。",
+    publisherUnknown: "出版机构待核验",
+    casTop: "中科院 TOP",
+    copyInfo: "复制信息",
+    visitJournal: "访问期刊网站",
+    findJournal: "查找期刊网站",
+    notIndexed: "未收录",
+    casPartition: "中科院分区",
+    casFallback: "2025 发布版",
+    jcrPartition: "JCR 分区",
+    jcrFallback: "2026 JCR · 2025 数据",
+    xinruiPartition: "新锐分区",
+    xinruiFallback: "2026 新锐分区",
+    jifLabel: "影响因子 JIF",
+    jifNote: "2025 JIF · 2026 年发布",
+    openWorks: "开放目录收录论文",
+    openCitations: "开放目录被引次数",
+    openTwoYear: "OpenAlex 2 年平均被引",
+    openHIndex: "OpenAlex h-index",
+    casShort: "中科院",
+    xinruiShort: "新锐",
+    metricDisclaimer: "分区与 JIF 来自年度社区镜像，适合快速选刊与初筛；正式认定请回到官方平台核验。OpenAlex“2 年平均被引”不是 JIF。",
+    sourceTitle: "每个数字，都有来处。",
+    sourceIntro: "本站汇集中科院分区、JCR 与 JIF、新锐分区，并补充 OpenAlex 开放期刊信息。",
+    sourceCards: [
+      { title: "社区年度数据镜像", meta: "三表合并 · 23,051 本", description: "汇集年度分区与影响因子数据，本站按 ISSN 优先匹配。" },
+      { title: "Journal Citation Reports", meta: "JCR 2025 · 22,643 条", description: "提供影响因子、JCR 分区及学科排名。" },
+      { title: "新锐期刊分区", meta: "2026 · 22,299 条", description: "提供期刊分区及部分出版信息。" },
+      { title: "OpenAlex", meta: "开放学术目录", description: "补充期刊名称、ISSN、出版社、主页和开放引用指标。" },
+    ],
+    howTitle: "三步，查清一本期刊",
+    steps: [
+      { title: "输入线索", description: "刊名、ISSN、出版社或研究方向都可以。" },
+      { title: "核对身份", description: "先用 ISSN 与出版社确认，避免同名期刊误匹配。" },
+      { title: "查看期刊指标", description: "集中查看分区、影响因子及开放学术指标。" },
+    ],
+    contactTitle: "学术交流与反馈",
+    contactCopy: "如需就数据勘误、指标释义或功能改进进行学术交流，欢迎通过电子邮件联系。",
+    emailAction: "发送邮件",
+    footerTagline: "让期刊信息更清楚，也更诚实。",
+    footerNote: "指标仅供选刊参考，请以各官方平台实时结果为准。",
+    copied: (name: string) => `已复制 ${name} 的核心信息。`,
+    copySourceNote: "来源：刊界年度静态数据库（正式认定请以官方平台为准）",
+    csvHeaders: ["期刊名称", "ISSN", "中科院2025", "JCR 2025", "新锐2026", "JIF 2025", "出版社", "期刊网站"],
+    filePrefix: "刊界",
+  },
+  en: {
+    navLabel: "Primary navigation",
+    homeLabel: "Kanjie home",
+    navSearch: "Journal Search",
+    navSources: "Data Sources",
+    navContact: "Contact us",
+    languageLabel: "切换至中文",
+    languageButton: "中文",
+    eyebrow: "2026 data release available",
+    heroLead: "Find the right journal, ",
+    heroAccent: "all in one place.",
+    heroCopy: "Search by journal title, ISSN, publisher, or research field to view CAS ranking, JCR quartile, XinRui ranking, Journal Impact Factor, journal homepage, and open metrics.",
+    searchLabel: "Search journals",
+    searchPlaceholder: "Try Nature, IEEE Access, or 2045-2322…",
+    searching: "Searching",
+    searchAction: "Search",
+    popular: "Popular:",
+    dataLoadError: "Journal data could not be loaded. Please refresh the page and try again.",
+    resultLabel: (term: string) => `Results for “${term}”`,
+    finding: "Searching journals…",
+    resultCount: (count: number) => `${count} matches · 23,051 journals in the database`,
+    exportCsv: "Export CSV ↓",
+    noResults: "No matching journals found",
+    noResultsHint: "Try the full journal title, an ISSN, or fewer keywords.",
+    publisherUnknown: "Publisher to be verified",
+    casTop: "CAS TOP",
+    copyInfo: "Copy details",
+    visitJournal: "Visit journal website",
+    findJournal: "Find journal website",
+    notIndexed: "Not indexed",
+    casPartition: "CAS Ranking",
+    casFallback: "2025 release",
+    jcrPartition: "JCR Quartile",
+    jcrFallback: "2025 data · released 2026",
+    xinruiPartition: "XinRui Ranking",
+    xinruiFallback: "XinRui 2026",
+    jifLabel: "Journal Impact Factor",
+    jifNote: "2025 JIF · released 2026",
+    openWorks: "Works indexed by OpenAlex",
+    openCitations: "Citations in OpenAlex",
+    openTwoYear: "OpenAlex 2-year mean citedness",
+    openHIndex: "OpenAlex h-index",
+    casShort: "CAS",
+    xinruiShort: "XinRui",
+    metricDisclaimer: "Rankings and JIF values are drawn from annual community mirrors and are intended for journal discovery and preliminary screening. Please consult the official platforms for formal evaluation. OpenAlex 2-year mean citedness is not JIF.",
+    sourceTitle: "Every figure has a source.",
+    sourceIntro: "Kanjie brings together CAS rankings, JCR quartiles and JIF, XinRui rankings, and complementary open journal information from OpenAlex.",
+    sourceCards: [
+      { title: "Annual community mirrors", meta: "23,051 merged journals", description: "Annual ranking and impact-factor datasets matched primarily by ISSN." },
+      { title: "Journal Citation Reports", meta: "JCR 2025 · 22,643 records", description: "Journal Impact Factor, JCR quartiles, and subject rankings." },
+      { title: "XinRui Journal Ranking", meta: "2026 · 22,299 records", description: "Journal rankings and selected publication information." },
+      { title: "OpenAlex", meta: "Open scholarly catalogue", description: "Journal titles, ISSNs, publishers, homepages, and open citation metrics." },
+    ],
+    howTitle: "Understand a journal in three steps",
+    steps: [
+      { title: "Enter a clue", description: "Use a journal title, ISSN, publisher, or research field." },
+      { title: "Confirm its identity", description: "Check the ISSN and publisher to avoid confusing journals with similar names." },
+      { title: "Review the indicators", description: "See rankings, Journal Impact Factor, and open scholarly metrics together." },
+    ],
+    contactTitle: "Academic enquiries and feedback",
+    contactCopy: "For data corrections, questions about indicator definitions, or suggestions for improving the service, please contact us by email.",
+    emailAction: "Send an email",
+    footerTagline: "Clearer, more transparent journal information.",
+    footerNote: "Indicators are for journal discovery only. Please consult the official platforms for current results.",
+    copied: (name: string) => `Core information for ${name} has been copied.`,
+    copySourceNote: "Source: Kanjie annual static database. Please consult the official platforms for formal evaluation.",
+    csvHeaders: ["Journal Title", "ISSN", "CAS 2025", "JCR 2025", "XinRui 2026", "JIF 2025", "Publisher", "Journal Website"],
+    filePrefix: "Kanjie",
+  },
+} as const;
 let journalDataPromise: Promise<JournalPayload> | null = null;
 
 function clean(value?: string | null) {
@@ -37,8 +178,8 @@ function titleKey(value?: string | null) {
   return normalized.startsWith("the") ? normalized.slice(3) : normalized;
 }
 
-function number(value?: number) {
-  return typeof value === "number" ? new Intl.NumberFormat("zh-CN").format(value) : "—";
+function number(value: number | undefined, language: Language) {
+  return typeof value === "number" ? new Intl.NumberFormat(language === "zh" ? "zh-CN" : "en-US").format(value) : "—";
 }
 
 function loadJournalData() {
@@ -69,12 +210,18 @@ function journalScore(record: JournalRecord, query: string) {
 }
 
 export default function JournalFinder() {
+  const [language, setLanguage] = useState<Language>("zh");
   const [query, setQuery] = useState("");
   const [searched, setSearched] = useState("");
   const [sources, setSources] = useState<OpenAlexSource[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const t = ui[language];
+
+  useEffect(() => {
+    document.documentElement.lang = language === "zh" ? "zh-CN" : "en";
+  }, [language]);
 
   const search = async (term = query) => {
     const value = term.trim();
@@ -114,7 +261,7 @@ export default function JournalFinder() {
         setSources(openSources.slice(0, 8));
       }
     } catch {
-      setError("静态期刊数据暂时加载失败，请刷新页面后重试。 ");
+      setError(t.dataLoadError);
     } finally {
       setLoading(false);
     }
@@ -132,20 +279,20 @@ export default function JournalFinder() {
       return [
         source.display_name,
         record?.i.join(" / ") || source.issn_l || "",
-        record?.c?.z ? `${record.c.z}区` : "",
+        record?.c?.z ? (language === "zh" ? `${record.c.z}区` : `Zone ${record.c.z}`) : "",
         [...new Set((record?.q?.g || []).map((item) => item[1]).filter(Boolean))].join(" / "),
-        record?.x?.z ? `${record.x.z}区` : "",
+        record?.x?.z ? (language === "zh" ? `${record.x.z}区` : `Zone ${record.x.z}`) : "",
         record?.q?.f || "",
         record?.x?.p || source.host_organization_name || "",
         source.homepage_url || "",
       ];
     });
-    const csv = [["期刊名称", "ISSN", "中科院2025", "JCR 2025", "新锐2026", "JIF 2025", "出版社", "期刊网站"], ...rows]
+    const csv = [t.csvHeaders, ...rows]
       .map((row) => row.map(quote).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `刊界-${searched || "查询结果"}.csv`;
+    anchor.download = `${t.filePrefix}-${searched || (language === "zh" ? "查询结果" : "results")}.csv`;
     anchor.click();
     URL.revokeObjectURL(url);
   };
@@ -155,30 +302,42 @@ export default function JournalFinder() {
     const quartiles = [...new Set((record?.q?.g || []).map((item) => item[1]).filter(Boolean))].join(" / ");
     const summary = [
       source.display_name,
-      `ISSN：${record?.i.join(" / ") || source.issn_l || "未收录"}`,
-      `中科院 2025：${record?.c?.z ? `${record.c.z}区` : "未收录"}`,
-      `JCR 2025：${quartiles || "未收录"}`,
-      `新锐 2026：${record?.x?.z ? `${record.x.z}区` : "未收录"}`,
-      `JIF 2025：${record?.q?.f || "未收录"}`,
-      "来源：刊界年度静态数据库（正式认定请以官方平台为准）",
+      `ISSN: ${record?.i.join(" / ") || source.issn_l || t.notIndexed}`,
+      `${t.casPartition} 2025: ${record?.c?.z ? (language === "zh" ? `${record.c.z}区` : `Zone ${record.c.z}`) : t.notIndexed}`,
+      `${t.jcrPartition} 2025: ${quartiles || t.notIndexed}`,
+      `${t.xinruiPartition} 2026: ${record?.x?.z ? (language === "zh" ? `${record.x.z}区` : `Zone ${record.x.z}`) : t.notIndexed}`,
+      `JIF 2025: ${record?.q?.f || t.notIndexed}`,
+      t.copySourceNote,
     ].join("\n");
     await navigator.clipboard.writeText(summary);
-    setNotice(`已复制 ${source.display_name} 的核心信息。`);
+    setNotice(t.copied(source.display_name));
   };
 
   const hasResults = sources.length > 0;
-  const resultLabel = useMemo(() => searched ? `“${searched}”的查询结果` : "", [searched]);
+  const resultLabel = searched ? t.resultLabel(searched) : "";
 
   return (
     <main>
       <header className="nav-shell">
-        <nav className="nav" aria-label="主导航">
-          <a className="brand" href="#top" aria-label="刊界首页">
-            <span className="brand-mark">刊</span><span>刊界</span>
+        <nav className="nav" aria-label={t.navLabel}>
+          <a className="brand" href="#top" aria-label={t.homeLabel}>
+            <span className="brand-mark">刊</span><span>{language === "zh" ? "刊界" : "Kanjie"}</span>
           </a>
           <div className="nav-links">
-            <a href="#search">期刊查询</a>
-            <a href="#sources">数据来源</a>
+            <a href="#search">{t.navSearch}</a>
+            <a href="#sources">{t.navSources}</a>
+          </div>
+          <div className="nav-actions">
+            <a className="contact-nav" href="#contact">{t.navContact}</a>
+            <button
+              className="language-toggle"
+              type="button"
+              aria-label={t.languageLabel}
+              title={t.languageLabel}
+              onClick={() => setLanguage(language === "zh" ? "en" : "zh")}
+            >
+              {t.languageButton}
+            </button>
           </div>
         </nav>
       </header>
@@ -187,19 +346,19 @@ export default function JournalFinder() {
         <div className="soft-orb orb-one" />
         <div className="soft-orb orb-two" />
         <div className="hero-inner">
-          <div className="eyebrow"><span className="pulse" /> 2026 数据口径已更新</div>
-          <h1>查期刊，<em>一步到位。</em></h1>
-              <p className="hero-copy">输入期刊名称、ISSN、出版社或研究方向，一次查看中科院分区、JCR 分区、新锐分区、影响因子、期刊主页与开放指标。</p>
+          <div className="eyebrow"><span className="pulse" /> {t.eyebrow}</div>
+          <h1>{t.heroLead}<em>{t.heroAccent}</em></h1>
+          <p className="hero-copy">{t.heroCopy}</p>
 
           <form className="search-box" id="search" onSubmit={submit}>
             <span className="search-icon" aria-hidden="true">⌕</span>
-            <label className="visually-hidden" htmlFor="journal-search">搜索期刊</label>
-            <input id="journal-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="例如：Nature、IEEE Access、2045-2322…" autoComplete="off" />
-            <button type="submit" disabled={loading}>{loading ? "查询中" : "开始查询"}<span aria-hidden="true">→</span></button>
+            <label className="visually-hidden" htmlFor="journal-search">{t.searchLabel}</label>
+            <input id="journal-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.searchPlaceholder} autoComplete="off" />
+            <button type="submit" disabled={loading}>{loading ? t.searching : t.searchAction}<span aria-hidden="true">→</span></button>
           </form>
 
-          <div className="examples" aria-label="热门搜索">
-            <span>热门：</span>
+          <div className="examples" aria-label={t.popular}>
+            <span>{t.popular}</span>
             {examples.map((item) => <button key={item} onClick={() => search(item)}>{item}</button>)}
           </div>
           {notice && <div className="local-notice">✓ {notice}</div>}
@@ -211,14 +370,14 @@ export default function JournalFinder() {
           <div className="section-heading">
             <div>
               <span className="kicker">SEARCH RESULTS</span>
-              <h2>{loading ? "正在查找期刊…" : resultLabel}</h2>
+              <h2>{loading ? t.finding : resultLabel}</h2>
             </div>
-            {!loading && <div className="result-actions"><span className="result-count">找到 {sources.length} 条匹配记录 · 23,051 本期刊全量库</span>{sources.length > 0 && <button onClick={exportResults}>导出 CSV ↓</button>}</div>}
+            {!loading && <div className="result-actions"><span className="result-count">{t.resultCount(sources.length)}</span>{sources.length > 0 && <button onClick={exportResults}>{t.exportCsv}</button>}</div>}
           </div>
 
           {loading && <div className="loading-card"><span /><span /><span /></div>}
           {error && <div className="message-card error-card">{error}</div>}
-          {!loading && !error && !hasResults && <div className="message-card"><strong>没有找到匹配期刊</strong><p>试试完整刊名、ISSN，或减少关键词。</p></div>}
+          {!loading && !error && !hasResults && <div className="message-card"><strong>{t.noResults}</strong><p>{t.noResultsHint}</p></div>}
 
           <div className="results-list">
             {sources.map((source, index) => {
@@ -234,13 +393,13 @@ export default function JournalFinder() {
                     <div className="journal-title-wrap">
                       <h3>{source.display_name}</h3>
                       <div className="journal-meta">
-                        <span>ISSN {record?.i?.join(" / ") || source.issn_l || source.issn?.[0] || "未收录"}</span>
-                        <span>{record?.x?.p || source.host_organization_name || record?.c?.w || record?.q?.w || "出版机构待核验"}</span>
+                        <span>ISSN {record?.i?.join(" / ") || source.issn_l || source.issn?.[0] || t.notIndexed}</span>
+                        <span>{record?.x?.p || source.host_organization_name || record?.c?.w || record?.q?.w || t.publisherUnknown}</span>
                       </div>
                       {record && <div className="cas-badges">
                         {(record.x?.d || record.c?.w || record.q?.w) && <span>{record.x?.d || record.c?.w || record.q?.w}</span>}
                         {record.x?.l && <span>{record.x.l}</span>}
-                        {record.c?.t === 1 && <span>中科院 TOP</span>}
+                        {record.c?.t === 1 && <span>{t.casTop}</span>}
                         {record.c?.o === 1 && <span>OA</span>}
                         {record.c?.v === 1 && <span>Review</span>}
                         {record.c?.m && <span>{record.c.m}</span>}
@@ -248,30 +407,30 @@ export default function JournalFinder() {
                       </div>}
                     </div>
                     <div className="journal-actions">
-                      <button onClick={() => copyJournal(source)}>复制信息</button>
-                      <a className="journal-site" href={site} target="_blank" rel="noreferrer">{directSite ? "访问期刊网站" : "查找期刊网站"} ↗</a>
+                      <button onClick={() => copyJournal(source)}>{t.copyInfo}</button>
+                      <a className="journal-site" href={site} target="_blank" rel="noreferrer">{directSite ? t.visitJournal : t.findJournal} ↗</a>
                     </div>
                   </div>
 
                   <div className="metric-grid">
-                    <Metric label="中科院分区" value={record?.c ? `${record.c.z}区` : "未收录"} tone="mint" note={record?.c ? `${record.c.a} · ${record.c.r}` : "2025 发布版"} />
-                    <Metric label="JCR 分区" value={jcrQuartiles.join(" / ") || "未收录"} tone="lilac" note={jcrPrimary ? `${jcrPrimary[0]} · ${jcrPrimary[2]}` : "2026 JCR · 2025 数据"} />
-                    <Metric label="新锐分区" value={record?.x?.z ? `${record.x.z}区` : "未收录"} tone="peach" note={record?.x?.a ? `${record.x.a} · 2026` : "2026 新锐分区"} link="https://www.xr-scholar.com/Journals/Search" />
-                    <Metric label="影响因子 JIF" value={record?.q?.f || "未收录"} tone="blue" note="2025 JIF · 2026 年发布" />
+                    <Metric label={t.casPartition} value={record?.c ? (language === "zh" ? `${record.c.z}区` : `Zone ${record.c.z}`) : t.notIndexed} tone="mint" note={record?.c ? `${record.c.a} · ${record.c.r}` : t.casFallback} />
+                    <Metric label={t.jcrPartition} value={jcrQuartiles.join(" / ") || t.notIndexed} tone="lilac" note={jcrPrimary ? `${jcrPrimary[0]} · ${jcrPrimary[2]}` : t.jcrFallback} />
+                    <Metric label={t.xinruiPartition} value={record?.x?.z ? (language === "zh" ? `${record.x.z}区` : `Zone ${record.x.z}`) : t.notIndexed} tone="peach" note={record?.x?.a ? `${record.x.a} · 2026` : t.xinruiFallback} link="https://www.xr-scholar.com/Journals/Search" />
+                    <Metric label={t.jifLabel} value={record?.q?.f || t.notIndexed} tone="blue" note={t.jifNote} />
                   </div>
 
                   <div className="open-stats">
-                    <div><span>开放目录收录论文</span><strong>{number(source.works_count)}</strong></div>
-                    <div><span>开放目录被引次数</span><strong>{number(source.cited_by_count)}</strong></div>
-                    <div><span>OpenAlex 2 年平均被引</span><strong>{source.summary_stats?.["2yr_mean_citedness"]?.toFixed(1) || "—"}</strong></div>
-                    <div><span>OpenAlex h-index</span><strong>{number(source.summary_stats?.h_index || undefined)}</strong></div>
+                    <div><span>{t.openWorks}</span><strong>{number(source.works_count, language)}</strong></div>
+                    <div><span>{t.openCitations}</span><strong>{number(source.cited_by_count, language)}</strong></div>
+                    <div><span>{t.openTwoYear}</span><strong>{source.summary_stats?.["2yr_mean_citedness"]?.toFixed(1) || "—"}</strong></div>
+                    <div><span>{t.openHIndex}</span><strong>{number(source.summary_stats?.h_index || undefined, language)}</strong></div>
                   </div>
                   {record && <div className="subject-lines">
-                    {(record.c?.s || []).slice(0, 4).map(([name, ranking]) => <span key={`cas-${name}-${ranking}`}><b>中科院 {ranking ? `${ranking.split(" ")[0]}区` : "—"}</b>{name}</span>)}
+                    {(record.c?.s || []).slice(0, 4).map(([name, ranking]) => <span key={`cas-${name}-${ranking}`}><b>{t.casShort} {ranking ? (language === "zh" ? `${ranking.split(" ")[0]}区` : `Zone ${ranking.split(" ")[0]}`) : "—"}</b>{name}</span>)}
                     {(record.q?.g || []).slice(0, 4).map(([name, quartile, ranking]) => <span key={`jcr-${name}-${quartile}`}><b>JCR {quartile}</b>{name} · {ranking}</span>)}
-                    {(record.x?.s || []).slice(0, 4).map(([english, chinese, ranking]) => <span key={`xr-${english}-${ranking}`}><b>新锐 {ranking ? `${ranking}区` : "—"}</b>{chinese || english}</span>)}
+                    {(record.x?.s || []).slice(0, 4).map(([english, chinese, ranking]) => <span key={`xr-${english}-${ranking}`}><b>{t.xinruiShort} {ranking ? (language === "zh" ? `${ranking}区` : `Zone ${ranking}`) : "—"}</b>{language === "zh" ? (chinese || english) : (english || chinese)}</span>)}
                   </div>}
-                  <p className="metric-disclaimer">分区与 JIF 来自年度社区镜像，适合快速选刊与初筛；正式认定请回到官方平台核验。OpenAlex“2 年平均被引”不是 JIF。</p>
+                  <p className="metric-disclaimer">{t.metricDisclaimer}</p>
                 </article>
               );
             })}
@@ -282,33 +441,47 @@ export default function JournalFinder() {
       <section className="source-section" id="sources">
         <div className="source-intro">
           <span className="kicker">TRUSTED SOURCES</span>
-          <h2>每个数字，都有来处。</h2>
-          <p>本站汇集中科院分区、JCR 与 JIF、新锐分区，并补充 OpenAlex 开放期刊信息。</p>
+          <h2>{t.sourceTitle}</h2>
+          <p>{t.sourceIntro}</p>
         </div>
         <div className="source-cards">
-          <SourceCard index="01" title="社区年度数据镜像" meta="三表合并 · 23,051 本" description="汇集年度分区与影响因子数据，本站按 ISSN 优先匹配。" href="https://github.com/hitfyd/ShowJCR" />
-          <SourceCard index="02" title="Journal Citation Reports" meta="JCR 2025 · 22,643 条" description="提供影响因子、JCR 分区及学科排名。" href="https://jcr.clarivate.com/" />
-          <SourceCard index="03" title="新锐期刊分区" meta="2026 · 22,299 条" description="提供期刊分区及部分出版信息。" href="https://www.xr-scholar.com/" />
-          <SourceCard index="04" title="OpenAlex" meta="开放学术目录" description="补充期刊名称、ISSN、出版社、主页和开放引用指标。" href="https://openalex.org/" />
+          {t.sourceCards.map((card, index) => (
+            <SourceCard
+              key={card.title}
+              index={String(index + 1).padStart(2, "0")}
+              title={card.title}
+              meta={card.meta}
+              description={card.description}
+              href={["https://github.com/hitfyd/ShowJCR", "https://jcr.clarivate.com/", "https://www.xr-scholar.com/", "https://openalex.org/"][index]}
+            />
+          ))}
         </div>
       </section>
 
       <section className="how-section">
-        <div className="how-head"><span className="kicker">HOW IT WORKS</span><h2>三步，查清一本期刊</h2></div>
+        <div className="how-head"><span className="kicker">HOW IT WORKS</span><h2>{t.howTitle}</h2></div>
         <div className="steps">
-          <div><span>1</span><h3>输入线索</h3><p>刊名、ISSN、出版社或研究方向都可以。</p></div>
-          <div><span>2</span><h3>核对身份</h3><p>先用 ISSN 与出版社确认，避免同名期刊误匹配。</p></div>
-          <div><span>3</span><h3>查看期刊指标</h3><p>集中查看分区、影响因子及开放学术指标。</p></div>
+          {t.steps.map((step, index) => <div key={step.title}><span>{index + 1}</span><h3>{step.title}</h3><p>{step.description}</p></div>)}
         </div>
       </section>
 
-      <footer>
-        <a className="brand footer-brand" href="#top"><span className="brand-mark">刊</span><span>刊界</span></a>
-        <div className="footer-copy">
-          <p>让期刊信息更清楚，也更诚实。</p>
-          <a className="footer-contact" href="mailto:gaoruohan@wust.edu.cn">如需就数据勘误、指标释义或功能改进进行学术交流，欢迎联系：gaoruohan@wust.edu.cn</a>
+      <section className="contact-section" id="contact">
+        <div>
+          <span className="kicker">CONTACT US</span>
+          <h2>{t.contactTitle}</h2>
+          <p>{t.contactCopy}</p>
         </div>
-        <span className="footer-note">指标仅供选刊参考，请以各官方平台实时结果为准。</span>
+        <a href="mailto:gaoruohan@wust.edu.cn">
+          <span>{t.emailAction}</span>
+          <strong>gaoruohan@wust.edu.cn</strong>
+          <span aria-hidden="true">↗</span>
+        </a>
+      </section>
+
+      <footer>
+        <a className="brand footer-brand" href="#top"><span className="brand-mark">刊</span><span>{language === "zh" ? "刊界" : "Kanjie"}</span></a>
+        <p>{t.footerTagline}</p>
+        <span className="footer-note">{t.footerNote}</span>
       </footer>
     </main>
   );

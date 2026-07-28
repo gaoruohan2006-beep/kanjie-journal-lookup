@@ -74,7 +74,11 @@ function number(value?: number) {
 
 function loadJournalData() {
   if (!journalDataPromise) {
-    journalDataPromise = fetch("/journal-data.json").then((response) => {
+    const dataUrl =
+      typeof window === "undefined"
+        ? "/journal-data.json"
+        : new URL("journal-data.json", window.location.href).toString();
+    journalDataPromise = fetch(dataUrl).then((response) => {
       if (!response.ok) throw new Error("期刊静态数据加载失败");
       return response.json();
     });

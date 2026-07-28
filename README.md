@@ -5,7 +5,6 @@
 ## 在线访问
 
 - GitHub Pages：<https://gaoruohan2006-beep.github.io/kanjie-journal-lookup/>
-- Sites：<https://kanjie-journal-lookup.gaoruohan2006.chatgpt.site>
 
 ## 数据范围
 
